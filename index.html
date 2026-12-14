@@ -2277,7 +2277,7 @@ function buildFreeFilterBar(wrap){
   var mWrap = document.createElement("div");
   var mLab = document.createElement("div"); mLab.className = "ss-lab";
   var meaningMin = (typeof f.meaningMin==="number") ? f.meaningMin : 1;
-  mLab.innerHTML = 'Dobrý pocit ze sebe min <span class="ss-val">'+meaningMin+'</span>';
+  mLab.innerHTML = 'Dobrý pocit ze sebe <span class="ss-val">'+meaningMin+'</span>';
   var mSl = document.createElement("div"); mSl.className = "sslider";
   mSl.innerHTML = '<input type="range" min="1" max="10" step="1" value="'+meaningMin+'">';
   var mInput = mSl.querySelector("input");

@@ -363,7 +363,7 @@ gitu, a `normalize()` pole `backlog` zahodí.
   `.free-search-row .free-search`.
 - **Sémantika filtru (`matchesFreeFilter`):**
   - Štítky: **OR uvnitř skupiny, AND mezi skupinami**.
-  - Zábava: `priority >= funMin`. Pocit (v UI „Dobrý pocit ze sebe min“): `meaning >= meaningMin`.
+  - Zábava: `priority >= funMin`. Pocit (v UI „Dobrý pocit ze sebe“): `meaning >= meaningMin`.
   - Čas: překryv intervalů (16 = ∞). Habit s délkou max 0 („0“) nesedí nikdy.
   - Hledání: všechna slova musí sedět.
   - Odznak počítá štítky, zúžený čas, funMin>1 a meaningMin>1, hledání ne.
