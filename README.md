@@ -245,7 +245,7 @@ neudržuje a odkazuje sem. Platí tohle:
     { // [1] = FREE — ŽÁDNÉ backlogy (normalize zahodí cokoli navíc, i backlog/star)
       habits: [ {id, name,
                  priority:1-10,        // v UI „Zábava“ (badge Z{n}), filtr funMin
-                 meaning:1-10,         // v UI „Smysl“, filtr meaningMin; chybí → 5
+                 meaning:1-10,         // v UI „Pocit“ / „Dobrý pocit ze sebe“, filtr meaningMin; chybí → 5
                  createdAt:ms,
                  tags:[…],             // z TAG_GROUPS; neznámé se zahodí, TAG_RENAME migruje
                  durationMin:0-16,     // index do DURATION_TICKS, default 0
@@ -343,7 +343,8 @@ Druhá instance stejné sekce (tentýž kód přes index, **tentýž sheet**
 gitu, a `normalize()` pole `backlog` zahodí.
 
 - **Habit:** `priority` se v UI jmenuje **„Zábava“** (badge `Z{n}` místo `P{n}`).
-  Pod ní slider **„Smysl“** (`meaning` 1–10, řádek `#meaningRow`, jen pro Free;
+  Pod ní slider **„Pocit“** (`meaning` 1–10 = jestli z toho budu mít dobrý
+  pocit ze sebe; v kódu dál „meaning“; řádek `#meaningRow`, jen pro Free;
   ukládá se jako Zábava až na Uložit). K tomu `tags` a `durationMin/Max`
   (indexy do `DURATION_TICKS`). Nový habit má default Zábavu 5, Smysl 5
   a délku 0–30min. Změny štítků a délky existujícího habitu se
@@ -362,12 +363,12 @@ gitu, a `normalize()` pole `backlog` zahodí.
   `.free-search-row .free-search`.
 - **Sémantika filtru (`matchesFreeFilter`):**
   - Štítky: **OR uvnitř skupiny, AND mezi skupinami**.
-  - Zábava: `priority >= funMin`. Smysl: `meaning >= meaningMin`.
+  - Zábava: `priority >= funMin`. Pocit (v UI „Dobrý pocit ze sebe min“): `meaning >= meaningMin`.
   - Čas: překryv intervalů (16 = ∞). Habit s délkou max 0 („0“) nesedí nikdy.
   - Hledání: všechna slova musí sedět.
   - Odznak počítá štítky, zúžený čas, funMin>1 a meaningMin>1, hledání ne.
   - Reset vynuluje všechno **kromě hledání a řazení**.
-  - **Řazení:** v patičce vedle Resetu „Řadit: smysl / zábava“
+  - **Řazení:** v patičce vedle Resetu „Řadit: pocit / zábava“
     (`freeFilter.sort`, default `fun`). `sortedHabits(1)` při `meaning` řadí
     nejdřív podle smyslu, pak podle zábavy a stáří.
   - Klik mimo filtr ho sbalí. Dvojitý slider času umí tap-to-nearest-thumb.
@@ -1030,7 +1031,7 @@ novou zruší (`cancel()`).
 - V Done není ✓ (žádná falešná zelená a piňa).
 - Spánek bere `23:20`.
 - Reset filtru Litánií zhasne ☆.
-- Detail Free píše „zábava · smysl“.
+- Detail Free píše „zábava · pocit“.
 - Text empty-state Garminu a zastaralé komentáře v kódu.
 
 **Známé drobnosti, vědomě nechané být:**

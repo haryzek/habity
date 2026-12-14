@@ -994,7 +994,7 @@
       <span class="prio-val" id="prioVal">5</span>
     </div>
     <div class="prio-row" id="meaningRow" style="display:none">
-      <span class="prio-lab">Smysl</span>
+      <span class="prio-lab">Pocit</span>
       <input type="range" id="inMeaning" min="1" max="10" value="5">
       <span class="prio-val" id="meaningVal">5</span>
     </div>
@@ -2277,7 +2277,7 @@ function buildFreeFilterBar(wrap){
   var mWrap = document.createElement("div");
   var mLab = document.createElement("div"); mLab.className = "ss-lab";
   var meaningMin = (typeof f.meaningMin==="number") ? f.meaningMin : 1;
-  mLab.innerHTML = 'Smysl min <span class="ss-val">'+meaningMin+'</span>';
+  mLab.innerHTML = 'Dobrý pocit ze sebe min <span class="ss-val">'+meaningMin+'</span>';
   var mSl = document.createElement("div"); mSl.className = "sslider";
   mSl.innerHTML = '<input type="range" min="1" max="10" step="1" value="'+meaningMin+'">';
   var mInput = mSl.querySelector("input");
@@ -2335,7 +2335,7 @@ function buildFreeFilterBar(wrap){
   };
   var sortBox = document.createElement("div"); sortBox.className = "ff-sort";
   sortBox.innerHTML = '<span class="ff-sort-lab">Řadit:</span>';
-  [["meaning","smysl"],["fun","zábava"]].forEach(function(o){
+  [["meaning","pocit"],["fun","zábava"]].forEach(function(o){
     var a = document.createElement("button");
     a.type = "button"; a.className = "ff-sort-opt"+((f.sort||"fun")===o[0]?" on":"");
     a.textContent = o[1];
@@ -2516,7 +2516,7 @@ function openDetail(si, id){
   var html = '<h2></h2><span class="sub"></span><div class="grid" id="detailGrid"></div>';
   body.innerHTML = html;
   body.querySelector("h2").textContent = h.name;
-  body.querySelector(".sub").textContent = (si===1 ? "zábava "+h.priority+" · smysl "+((typeof h.meaning==="number")?h.meaning:5) : "priorita "+h.priority)+" · od "+fmtShort(startD)+" "+startD.getFullYear();
+  body.querySelector(".sub").textContent = (si===1 ? "zábava "+h.priority+" · pocit "+((typeof h.meaning==="number")?h.meaning:5) : "priorita "+h.priority)+" · od "+fmtShort(startD)+" "+startD.getFullYear();
   // Jedna souvislá mřížka od nejstaršího dne po dnešek, bez měsíčních nadpisů.
   var g = body.querySelector("#detailGrid");
   for(var off=totalDays-1; off>=0; off--){
