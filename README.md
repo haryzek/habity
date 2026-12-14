@@ -273,7 +273,8 @@ neudržuje a odkazuje sem. Platí tohle:
              backlog:"Chill",         // domovský backlog; nikdy "Mix" (normalize → Chill), neplatný → Chill
              repeat:"none"|"daily"|"weekly"|"biweekly"|"monthly"|"quarterly"|"halfyear"|"yearly",
              bouncer:null|{dow:0-6}|{date:"YYYY-MM-DD"},
-             done:bool} ],
+             done:bool,
+             freeId:"h…"|null} ],     // Chill úkol poslaný „+“ z Free → id Free aktivity
   daily: { "YYYY-MM-DD": {done:n, missed:n} },   // denní agregát; počítá se, nikde se nezobrazuje
 
   // ----- MOVE (sekce 5) -----
@@ -374,8 +375,9 @@ gitu, a `normalize()` pole `backlog` zahodí.
   na malá písmena, prohledává název a štítky. Nejdřív zkusí substring, pak
   Levenshtein na tokeny (max 0 editací pro ≤3 znaky, 1 pro 4–6, 2 pro ≥7).
 - **„+“ vlevo od `nn/90` v Přehledu Free** (`.tofut` → `addHabitToFuture`):
-  pošle stejnojmenný úkol bez data do Tasks / **Chill** s prioritou 1. Slouží k
-  ranním plánům „co budu večer dělat“. Nehotový duplikát v Chill jen toastne.
+  pošle stejnojmenný úkol bez data do Tasks / **Chill** s prioritou 1 a
+  `freeId` aktivity. Slouží k ranním plánům „co budu večer dělat“. Nehotový
+  duplikát v Chill jen toastne.
 
 ### 3c. Progress (`state.tasks`) — vážený checklist, pořadí místo priorit
 
@@ -447,7 +449,7 @@ Od 20. 11. 2026. Bob musí ČAP jednou za 3 roky vykázat profesní rozvoj
 
 | backlog | role (jak s tím Bob pracuje) | technicky |
 |---|---|---|
-| **Chill** | Večerní radosti: nápady z Free přes „+“. Do 22. 11. 2026 byl jeho top 5 nad kalendářem, teď je tam Mix. | **Druhá rychlá volba.** ✓ na nedatovaném ne-repeat úkolu ho **smaže** (do Done se nearchivuje). Fallback všude (neplatný backlog → Chill). |
+| **Chill** | Večerní radosti: nápady z Free přes „+“. Do 22. 11. 2026 byl jeho top 5 nad kalendářem, teď je tam Mix. | **Druhá rychlá volba.** ✓ na nedatovaném ne-repeat úkolu ho **smaže** (do Done se nearchivuje) a u spárované Free aktivity zazelená dnešek. ✕ (`utRemove`) jen odebere. Řazení a barvy viz 4b′. Fallback všude (neplatný backlog → Chill). |
 | **Wip** | „Work in process“: rozdělané věci. Bob jim dává datum nebo opakování, takže žijou v kalendáři. | **Default backlog nového úkolu** (FAB i kalendář). Schválně **není v rychlých volbách**, jen v dropdownu. |
 | **Done** | Archiv splněných. | ✓ ne-repeat úkolu → `backlog="Done"`, `date=null`, `done=true`. Jen v dropdownu, v sheetu se vybrat nedá. |
 | **Mix** | **Agregátor priorit:** co hoří napříč vlastními backlogy. | Virtuální, nic v něm nebydlí. Viz 4b. **První rychlá volba** a top 7 je **nad kalendářem** (od 22. 11. 2026). |
@@ -460,6 +462,18 @@ Wip → **Chill**, starý Future → **Wip**, migrace `blV<2`). **9. 10. 2026** 
 Systémové backlogy (Chill/Done/Wip/Mix) nejdou smazat ani přejmenovat
 (`BACKLOG_SCOPES.tasks.protectedNames`). V pickeru jsou nahoře a tučně v pořadí
 `SYS_BL = ["Done","Wip","Chill","Mix"]`.
+
+### 4b′. Chill ↔ Free (`chillFreeHabit`, `sortChill`)
+
+- Úkol v Chill se páruje s Free aktivitou přes `freeId`, starší úkoly bez něj
+  podle **stejného názvu**.
+- **Proužek:** červený (`--missed`), když `meaning > priority` (smysl
+  převažuje nad zábavou), jinak zelený (`--done`). Nespárovaný úkol má
+  normální `prioColor`.
+- **Řazení:** smysl DESC, zábava DESC, createdAt ASC. Nespárované úkoly jsou na
+  konci podle vlastní priority.
+- **✓** = úkol zmizí, `daily` +1 done, ve Free `log[habit][dnes]="done"`.
+- **✕** = jen odebrat, žádná červená, nic se nepřesouvá.
 
 ### 4b. Mix — agregátor (`backlogTasks("Mix")`)
 
@@ -542,7 +556,8 @@ skupiny. Tlačítko „‹ Zpět“ vrací na default obrazovku.
 Co jednotlivé akce dělají:
 - **✓ (`utComplete`):** +1 done k **dnešku** v `daily`, piňa 🍹 a hlas (viz 7).
   - Repeat → respawn (viz 4f).
-  - Nedatovaný ne-repeat v **Chill** → úkol se **smaže**.
+  - Nedatovaný ne-repeat v **Chill** → úkol se **smaže** a spárovaná Free
+    aktivita dostane dnes zelenou.
   - Jinak → Done (`date=null`, `done=true`).
 - **✕ (`utMiss`):** +1 missed k dnešku, přesune úkol na zítřek. Platí pro
   repeat i ne-repeat a je to **jediný zdroj červené**.

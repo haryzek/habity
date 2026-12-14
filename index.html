@@ -1833,7 +1833,8 @@ function normalize(o){
           backlog: bk,
           repeat: rep,
           bouncer: bnc,
-          done: !!t.done
+          done: !!t.done,
+          freeId: (typeof t.freeId==="string") ? t.freeId : null
         };
       });
   }
@@ -2469,7 +2470,7 @@ function renderOverviewPanel(si){
       '<span class="stat"></span><span class="chev">›</span>';
     head.querySelector(".name").textContent = h.name;
     head.querySelector(".stat").textContent = doneCount+"/90";
-    if(si===1) head.querySelector(".tofut").onclick = function(ev){ ev.stopPropagation(); addHabitToFuture(h.name); };
+    if(si===1) head.querySelector(".tofut").onclick = function(ev){ ev.stopPropagation(); addHabitToFuture(h.name, h.id); };
     // Nadpis → editace aktivity; čísílka + šipka vpravo → celkový přehled.
     head.querySelector(".name").onclick = function(ev){ ev.stopPropagation(); openSheet(si, h.id); };
     head.onclick = function(){ openDetail(si, h.id); };
@@ -2478,13 +2479,14 @@ function renderOverviewPanel(si){
 }
 // Free → Tasks: ranní plánování. Stejnojmenný task bez data do backlogu Chill
 // (priorita 1 = default sheetu). Nehotový duplikát tam podruhé nedáváme.
-function addHabitToFuture(name){
+function addHabitToFuture(name, habitId){
   var dup = state.utasks.some(function(t){ return t.name===name && t.date===null && t.backlog==="Chill" && !t.done; });
   if(dup){ toast('„'+name+'“ už v Chill je.'); return; }
   state.utasks.push({
     id:"u"+Date.now()+Math.random().toString(36).slice(2,6),
     name:name, priority:1, createdAt:Date.now(),
-    date:null, backlog:"Chill", repeat:"none", bouncer:null, done:false
+    date:null, backlog:"Chill", repeat:"none", bouncer:null, done:false,
+    freeId: habitId || null
   });
   save(); renderCheck();
   toast('„'+name+'“ přidáno do Chill.');
@@ -3074,6 +3076,26 @@ function sortUtasks(arr){
    v pohledu Mix, default 10) ze všech backlogů kromě MIX_EXCLUDE.
    Nic v něm nebydlí, nejde do něj vkládat. */
 var MIX_EXCLUDE = ["Chill","Done","Wip","Mix"];
+/* Chill ↔ Free: úkol poslaný „+“ z Free nese freeId; starší úkoly se párují podle názvu. */
+function chillFreeHabit(t){
+  if(!t || t.backlog!=="Chill") return null;
+  var hs = state.sections[1].habits, i;
+  if(t.freeId) for(i=0;i<hs.length;i++) if(hs[i].id===t.freeId) return hs[i];
+  for(i=0;i<hs.length;i++) if(hs[i].name===t.name) return hs[i];
+  return null;
+}
+function habitMeaning(h){ return (typeof h.meaning==="number") ? h.meaning : 5; }
+/* Chill: smysl DESC, pak zábava DESC, pak createdAt ASC; úkoly bez Free habitu na konec */
+function sortChill(arr){
+  return arr.map(function(t){ return {t:t, h:chillFreeHabit(t)}; }).sort(function(a,b){
+    if(!!a.h!==!!b.h) return a.h ? -1 : 1;
+    if(a.h && b.h){
+      var dm = habitMeaning(b.h)-habitMeaning(a.h); if(dm) return dm;
+      var df = b.h.priority-a.h.priority; if(df) return df;
+    } else if(b.t.priority!==a.t.priority) return b.t.priority-a.t.priority;
+    return a.t.createdAt-b.t.createdAt;
+  }).map(function(x){ return x.t; });
+}
 /* nedatované úkoly daného backlogu */
 function backlogTasks(name){
   if(name==="Mix"){
@@ -3081,7 +3103,8 @@ function backlogTasks(name){
       return t.date===null && t.priority>=state.mixMinPrio && MIX_EXCLUDE.indexOf(t.backlog)===-1;
     }));
   }
-  return sortUtasks(state.utasks.filter(function(t){ return t.date===null && t.backlog===name; }));
+  var own = state.utasks.filter(function(t){ return t.date===null && t.backlog===name; });
+  return name==="Chill" ? sortChill(own) : sortUtasks(own);
 }
 /* datované úkoly seskupené dle data -> [{dateKey, tasks:[]}] vzestupně */
 function calendarGroups(){
@@ -3176,7 +3199,10 @@ function utComplete(t){
       t.done = false;
     }
   } else if(t.backlog==="Chill" && t.date===null){
-    // Chill: odškrtnutý úkol prostě zmizí, do Done se nearchivuje
+    // Chill: odškrtnutý úkol prostě zmizí, do Done se nearchivuje,
+    // a ve Free se dnešek u odpovídající aktivity zazelená
+    var fh = chillFreeHabit(t);
+    if(fh){ setState(1, fh.id, tk, "done"); refreshFreeLists(); }
     state.utasks = state.utasks.filter(function(x){ return x!==t; });
   } else {
     // ne-repeat: do Done, bez data
@@ -3192,6 +3218,11 @@ function utMiss(t){
   // missed se počítá k dnešku (den, kdy přiznávám lajdáctví)
   bumpDaily(key(today()), "missed", 1);
   t.date = key(addDays(today(),1));
+  save(); renderCheck();
+}
+/* ✕ v Chill: jen odebrat, nic dalšího */
+function utRemove(t){
+  state.utasks = state.utasks.filter(function(x){ return x!==t; });
   save(); renderCheck();
 }
 /* přesun bez penalizace */
@@ -3213,7 +3244,9 @@ function makeUtaskRow(t, ctx, showHome){
 
   var stripe = document.createElement("div");
   stripe.className = "pstripe";
-  stripe.style.background = prioColor(t.priority);
+  var fh = chillFreeHabit(t);
+  // Chill: červená = smysl převažuje nad zábavou, zelená = zábava převažuje nebo stejně
+  stripe.style.background = fh ? (habitMeaning(fh) > fh.priority ? "var(--missed)" : "var(--done)") : prioColor(t.priority);
   row.appendChild(stripe);
 
   var name = document.createElement("div");
@@ -3254,6 +3287,11 @@ function makeUtaskRow(t, ctx, showHome){
     if(t.backlog!=="Done"){
       var okb = mkBtn("ok","✓", function(){ utComplete(t); });
       acts.appendChild(okb);
+    }
+    // Chill: ✕ jen odebere ze seznamu (žádná červená, žádný přesun)
+    if(t.backlog==="Chill" && t.date===null){
+      var rmb = mkBtn("no","✕", function(){ utRemove(t); }); rmb.title="Odebrat";
+      acts.appendChild(rmb);
     }
   }
   row.appendChild(acts);
