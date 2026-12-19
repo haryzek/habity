@@ -178,6 +178,9 @@
   .tg.yes.on{background:var(--done);border-color:var(--done);color:#16130E;}
   .tg.no.on{background:var(--missed);border-color:var(--missed);color:#16130E;}
   .tg:active{transform:scale(.92);}
+  /* Free: „+“ pošle aktivitu do Tasks/Chill */
+  .tg.tofut{font-size:17px;line-height:1;padding:0;}
+  .tg.tofut:active{border-color:var(--accent);color:var(--accent);}
 
   /* ---- overview / progres ---- */
   .legend{
@@ -192,15 +195,6 @@
   .hhead .prio{font-family:var(--mono);font-size:11px;color:var(--dim);}
   .hhead .stat{font-family:var(--mono);font-size:11px;color:var(--done);margin-left:auto;}
   .hhead .chev{color:var(--dim);font-size:12px;}
-  /* Free přehled: nenápadný „+" → pošle stejnojmenný task do Tasks/Chill */
-  .hhead .tofut{
-    flex-shrink:0;width:18px;height:18px;border-radius:50%;border:1px solid var(--border);
-    background:none;color:var(--dim);font-size:13px;line-height:1;padding:0;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;align-self:center;
-  }
-  .hhead .tofut{margin-left:auto;}
-  .hhead .tofut + .stat{margin-left:0;}
-  .hhead .tofut:active{border-color:var(--accent);color:var(--accent);}
   .grid{
     display:grid;grid-template-columns:repeat(30,1fr);gap:3px;
   }
@@ -896,19 +890,6 @@
           Zatím žádná volnočasovka.<br>Ťukni na <b style="color:var(--accent)">+</b> a přidej první.
         </div>
       </div>
-      <div class="panel">
-        <div class="free-search-row">
-          <input type="text" id="freeSearchOv" class="free-search" placeholder="Hledat…" autocomplete="off">
-        </div>
-        <div class="free-filter-row ffbar" id="freeFilterBarOv"></div>
-        <div class="legend">
-          <span><i style="background:var(--done)"></i>splněno</span>
-          <span><i style="background:var(--missed)"></i>nesplněno</span>
-          <span><i style="background:var(--empty)"></i>nic</span>
-        </div>
-        <div id="overviewList1"></div>
-        <div class="empty-state" id="overviewEmpty1" style="display:none">Žádné návyky k zobrazení.</div>
-      </div>
     </div>
   </section>
 
@@ -1441,7 +1422,7 @@ var KEY = "habity.v2";
 var OLDKEY = "habity.v1";
 var GRID = 90;       // čtverečků na projekt (dnes jen poměry mini proužku v Progressu)
 var curSection = 1;  // 0..5 – aktivní sekce (Progress/Tasks/Habits/Free/Move/Litánie), volí se tabama dole
-var curView = 0;     // index plochy v sekci (Habits/Free: 0=Check 1=Přehled; Move 0–4; Litánie 0–1), GLOBÁLNÍ
+var curView = 0;     // index plochy v sekci (Habits: 0=Check 1=Přehled; Free jen 0; Move 0–4; Litánie 0–1), GLOBÁLNÍ
 var WIP_PREVIEW_MIN = 7;
 
 var TAG_GROUPS = [
@@ -2218,9 +2199,8 @@ function freeFilterActiveCount(){
   if(f.durationMin > 0 || f.durationMax < 16) n++;
   return n;
 }
-function refreshFreeLists(){ renderTodayPanel(1); renderOverviewPanel(1); }
+function refreshFreeLists(){ renderFreeList(); }
 function renderFreeFilterBar(){
-  // Filtr žije na dvou místech (Check panel i čtverečkový přehled) — vykreslíme do obou.
   document.querySelectorAll(".ffbar").forEach(buildFreeFilterBar);
 }
 function buildFreeFilterBar(wrap){
@@ -2372,13 +2352,29 @@ document.addEventListener("pointerdown", function(e){
   }
 });
 
+/* Free = seznam pro inspiraci, nic se nezaznamenává: název · Zábava · Pocit · „+“ do Chill */
+function renderFreeList(){
+  var list = document.getElementById("todayList1");
+  var hs = sortedHabits(1).filter(function(h){ return matchesFreeFilter(h, state.freeFilter); });
+  list.innerHTML = "";
+  document.getElementById("todayEmpty1").style.display = hs.length ? "none" : "block";
+  hs.forEach(function(h){
+    var card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML =
+      '<div class="name"></div>'+
+      '<span class="prio">Z'+h.priority+' P'+habitMeaning(h)+'</span>'+
+      '<button type="button" class="tg tofut" aria-label="Do Chill">+</button>';
+    card.querySelector(".name").textContent = h.name;
+    card.querySelector(".name").onclick = function(){ openSheet(1, h.id); };
+    card.querySelector(".tofut").onclick = function(){ addHabitToFuture(h.name, h.id); };
+    list.appendChild(card);
+  });
+}
 function renderTodayPanel(si){
   var list = document.getElementById("todayList"+si);
   var empty = document.getElementById("todayEmpty"+si);
   var hs = sortedHabits(si);
-  if(si===1){
-    hs = hs.filter(function(h){ return matchesFreeFilter(h, state.freeFilter); });
-  }
   list.innerHTML = "";
   empty.style.display = hs.length ? "none" : "block";
   var tk = key(today());
@@ -2388,7 +2384,7 @@ function renderTodayPanel(si){
     card.className = "card";
     card.innerHTML =
       '<div class="name"></div>'+(h.star?'<span class="hstar">★</span>':'')+
-      '<span class="prio">'+(si===1?"Z":"P")+h.priority+'</span>'+
+      '<span class="prio">P'+h.priority+'</span>'+
       '<div class="toggles">'+
         '<div class="tg yes'+(st==="done"?" on":"")+'">✓</div>'+
         '<div class="tg no'+(st==="missed"?" on":"")+'">✕</div>'+
@@ -2444,7 +2440,6 @@ function renderOverviewPanel(si){
   var list = document.getElementById("overviewList"+si);
   var empty = document.getElementById("overviewEmpty"+si);
   var hs = sortedHabits(si);
-  if(si===1) hs = hs.filter(function(h){ return matchesFreeFilter(h, state.freeFilter); });
   list.innerHTML = "";
   empty.style.display = hs.length ? "none" : "block";
   var t = today(), tk = key(t);
@@ -2473,12 +2468,10 @@ function renderOverviewPanel(si){
     }
     head.innerHTML =
       '<span class="name"></span>'+(h.star?'<span class="hstar">★</span>':'')+
-      '<span class="prio">'+(si===1?"Z":"P")+h.priority+'</span>'+
-      (si===1?'<button type="button" class="tofut" aria-label="Do Chill">+</button>':'')+
+      '<span class="prio">P'+h.priority+'</span>'+
       '<span class="stat"></span><span class="chev">›</span>';
     head.querySelector(".name").textContent = h.name;
     head.querySelector(".stat").textContent = doneCount+"/90";
-    if(si===1) head.querySelector(".tofut").onclick = function(ev){ ev.stopPropagation(); addHabitToFuture(h.name, h.id); };
     // Nadpis → editace aktivity; čísílka + šipka vpravo → celkový přehled.
     head.querySelector(".name").onclick = function(ev){ ev.stopPropagation(); openSheet(si, h.id); };
     head.onclick = function(){ openDetail(si, h.id); };
@@ -2524,7 +2517,7 @@ function openDetail(si, id){
   var html = '<h2></h2><span class="sub"></span><div class="grid" id="detailGrid"></div>';
   body.innerHTML = html;
   body.querySelector("h2").textContent = h.name;
-  body.querySelector(".sub").textContent = (si===1 ? "zábava "+h.priority+" · pocit "+((typeof h.meaning==="number")?h.meaning:5) : "priorita "+h.priority)+" · od "+fmtShort(startD)+" "+startD.getFullYear();
+  body.querySelector(".sub").textContent = "priorita "+h.priority+" · od "+fmtShort(startD)+" "+startD.getFullYear();
   // Jedna souvislá mřížka od nejstaršího dne po dnešek, bez měsíčních nadpisů.
   var g = body.querySelector("#detailGrid");
   for(var off=totalDays-1; off>=0; off--){
@@ -3207,10 +3200,7 @@ function utComplete(t){
       t.done = false;
     }
   } else if(t.backlog==="Chill" && t.date===null){
-    // Chill: odškrtnutý úkol prostě zmizí, do Done se nearchivuje,
-    // a ve Free se dnešek u odpovídající aktivity zazelená
-    var fh = chillFreeHabit(t);
-    if(fh){ setState(1, fh.id, tk, "done"); refreshFreeLists(); }
+    // Chill: odškrtnutý úkol prostě zmizí, do Done se nearchivuje
     state.utasks = state.utasks.filter(function(x){ return x!==t; });
   } else {
     // ne-repeat: do Done, bez data
@@ -4060,7 +4050,7 @@ var SEC_TRACKS = ["trackProgress","trackTasks","trackNavyky","trackVolno","track
 var SEC_TITLES = ["Progress","Tasks","Habits","Free","Move","Litánie"];
 // Výchozí swipe-pozice sekce: Habits(2)/Free(3) startují na čtverečkovém přehledu (view 1),
 // zbytek na první ploše (view 0). Swipe na Check zůstává funkční. Vratné: srovnej zpět na 0.
-var SEC_DEFAULT_VIEW = [0,0,1,1,0,0];
+var SEC_DEFAULT_VIEW = [0,0,1,0,0,0];
 
 function applyViewToTrack(trackEl, animate){
   trackEl.style.transition = animate ? "transform .25s ease" : "none";
@@ -4115,8 +4105,8 @@ function updateUI(){
     (curSection===4 && curView===4) ? "Otužování" :
     (curSection===5 && curView===1) ? "Otázky" :
     (curSection===0 && curView===1) ? "Vzdělávání" : SEC_TITLES[curSection];
-  // Tasks má jedinou plochu → tečky nemají smysl (visibility, ať layout neposkočí)
-  document.getElementById("pager").style.visibility = (curSection===1) ? "hidden" : "";
+  // Tasks a Free mají jedinou plochu → tečky nemají smysl (visibility, ať layout neposkočí)
+  document.getElementById("pager").style.visibility = (curSection===1 || curSection===3) ? "hidden" : "";
   // třetí až pátá tečka pageru existují jen pro Move
   [2,3,4].forEach(function(v){
     var d = document.querySelector('#pager .dot[data-view="'+v+'"]');
@@ -5926,21 +5916,16 @@ document.getElementById("eduCsvAll").onclick = function(){ eduCsv(true); };
 
 /* ---------- init ---------- */
 function renderAll(){
-  renderTasksPanel(); renderCheck(); renderFreeFilterBar(); renderTodayPanel(0); renderTodayPanel(1);
-  renderOverviewPanel(0); renderOverviewPanel(1);
+  renderTasksPanel(); renderCheck(); renderFreeFilterBar(); renderTodayPanel(0); renderOverviewPanel(0);
+  renderFreeList();
   renderMove(); renderCold(); renderVibe(); renderSleep(); renderRun(); refreshLit(); renderEdu();
 }
-// Search je na dvou místech (Check panel i čtverečkový přehled) — drží se v sync přes jeden state.
-var freeSearchEls = [document.getElementById("freeSearch"), document.getElementById("freeSearchOv")];
-freeSearchEls.forEach(function(el){
-  if(!el) return;
-  el.value = state.freeFilter.search || "";
-  el.oninput = function(){
-    state.freeFilter.search = el.value;
-    freeSearchEls.forEach(function(other){ if(other && other!==el) other.value = el.value; });
-    save(); refreshFreeLists();
-  };
-});
+var freeSearchEl = document.getElementById("freeSearch");
+freeSearchEl.value = state.freeFilter.search || "";
+freeSearchEl.oninput = function(){
+  state.freeFilter.search = freeSearchEl.value;
+  save(); refreshFreeLists();
+};
 document.getElementById("hDate").textContent = fmtLong(today());
 renderAll();
 updateUI();

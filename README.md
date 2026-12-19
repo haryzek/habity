@@ -114,11 +114,11 @@ konec a tab umísti, kam chceš.**
 | 0 | **Progress** | 2: Projekty · Vzdělávání | 0 | Projekty s odškrtávacími kroky, vážený progres (3c). Druhá plocha = evidence vzdělávání pro ČAP (3d). |
 | 1 | **Tasks** | 1 (Mix náhled + kalendář; v něm i backlog view) | 0 | Kalendářní task manager s backlogy a repeaty (4). **Startovní sekce** (`curSection=1`). |
 | 2 | **Habits** | 2: Check · Přehled | **1 (Přehled)** | Habit tracker, mřížka 90 dnů (3a). |
-| 3 | **Free** | 2: Check · Přehled | **1 (Přehled)** | Volnočasové aktivity se štítky, filtrem a hledáním (3b). |
+| 3 | **Free** | 1: seznam | 0 | Seznam volnočasových aktivit pro inspiraci, se štítky, filtrem a hledáním (3b). Nic se nezaznamenává. |
 | 4 | **Move** | 5: Nálada · Spánek · Garmin · Běh · Otužování | 0 (Nálada) | Kolečka po týdnech (5). |
 | 5 | **Litánie** | 2: Litánie · Otázky | 0 | Dvě kolekce vět s tagy. **Soukromá data** (6). |
 
-`SEC_PAGES` / `SEC_TRACKS` / `SEC_TITLES` / `SEC_DEFAULT_VIEW = [0,0,1,1,0,0]`
+`SEC_PAGES` / `SEC_TRACKS` / `SEC_TITLES` / `SEC_DEFAULT_VIEW = [0,0,1,0,0,0]`
 mají 6 položek. Klik na tab nastaví `curSection` a **resetuje `curView`** na
 `SEC_DEFAULT_VIEW[curSection]`.
 
@@ -145,9 +145,9 @@ název sekce, jen v **Move** a **Litániích** se mění podle plochy:
   výšku nejdelší plochy sekce a krátká plocha by scrollovala do prázdna.
   Skládá se až po dojetí animace (260 ms); swipe je přes `unfoldPanels`
   rozloží hned, jak se gesto rozhodne pro vodorovný směr.
-- **Pager** (5 teček nahoře): na Tasks je schovaný přes
+- **Pager** (5 teček nahoře): na Tasks a Free je schovaný přes
   `visibility:hidden` (ať layout neposkakuje). Tečky 2–4 jsou vidět jen v Move.
-  Progress, Habits, Free a Litánie mají 2 tečky.
+  Progress, Habits a Litánie mají 2 tečky.
 - **`updateUI()`** je centrální. Volá `resetScrollOnPageChange()` (při změně
   `sekce:view` odscrolluje nahoru), posune tracky, přepne
   `.page.active` / `.tab.active` / tečky, nastaví `hTitle` a pager a **schová
@@ -188,7 +188,7 @@ otevře sheet „Data“ s těmito tlačítky:
 
 1. `var state = load()`: načte `habity.v2`, jinak zmigruje `habity.v1`, jinak
    `blankState()`. Vždycky přes `normalize()`.
-2. Napojí Free search inputy a nastaví `hDate`.
+2. Napojí Free search input a nastaví `hDate`.
 3. `renderAll()`: `renderTasksPanel`, `renderCheck`, `renderFreeFilterBar`,
    `renderTodayPanel(0/1)`, `renderOverviewPanel(0/1)`, `renderMove`,
    `renderCold`, `renderVibe`, `renderSleep`, `renderRun`, `refreshLit`.
@@ -202,10 +202,10 @@ otevře sheet „Data“ s těmito tlačítky:
 
 ### Sourozenecký sync renderů
 
-Check a Přehled u Habits a Free jsou v jednom tracku vedle sebe a během swipu
+Check a Přehled u Habits jsou v jednom tracku vedle sebe a během swipu
 jsou vidět oba, takže akce na jedné straně musí refreshnout i druhou:
 - Check toggly volají `renderTodayPanel` i `renderOverviewPanel`.
-- Klik do buňky Přehledu přepíše svou buňku a statistiku v hlavičce. U Habits
+- Klik do buňky Přehledu přepíše svou buňku a statistiku v hlavičce a
   volá `refreshGodzilla()`. `renderTodayPanel` volá **jen když klikneš na
   dnešek**.
 - ⚠️ Klik v detailu (`openDetail`) nesyncuje nic. `detailBack` přerenderuje jen
@@ -255,7 +255,7 @@ neudržuje a odkazuje sem. Platí tohle:
   ],
   freeFilter: { tags:{ [groupIdx]:["Tag",…] }, durationMin:0, durationMax:16,
                 funMin:1, meaningMin:1, sort:"fun"|"meaning",
-                expanded:false, search:"" },   // sdílený Check i Přehledem Free
+                expanded:false, search:"" },   // filtr, hledání a řazení Free
 
   // ----- PROGRESS -----
   tasks: [ {id:"t…", name, createdAt, completedAt:ms|null,
@@ -337,12 +337,17 @@ neudržuje a odkazuje sem. Platí tohle:
 
 ### 3b. Free (`sections[1]`)
 
-Druhá instance stejné sekce (tentýž kód přes index, **tentýž sheet**
-`openSheet(curSection-2,…)`). Navíc má **štítky, délku, filtr a hledání**.
+**Seznam pro inspiraci, ne tracker** (od 19. 12. 2026). Jediná plocha
+(`renderFreeList`), řádek = název (klik → editace) · `Z{n} P{n}` (Zábava,
+Pocit) · „+“ do Chill. Maže se v editaci. Čtverečkový Přehled, ✓/✕ i detail
+jsou pro Free zrušené a nic nového se do `sections[1].log` nezapisuje. Stará
+historie v datech zůstává, jen se nezobrazuje.
+Sdílí s Habits **tentýž sheet** `openSheet(curSection-2,…)`, navíc má
+**štítky, délku, filtr a hledání**.
 **Backlogy Free NEMÁ.** Kdysi existovaly, ale v kódu nejsou ani v historii
 gitu, a `normalize()` pole `backlog` zahodí.
 
-- **Habit:** `priority` se v UI jmenuje **„Zábava“** (badge `Z{n}` místo `P{n}`).
+- **Habit:** `priority` se v UI jmenuje **„Zábava“** (`Z{n}`; `P{n}` je tu Pocit, v Habits priorita).
   Pod ní slider **„Pocit“** (`meaning` 1–10 = jestli z toho budu mít dobrý
   pocit ze sebe; v kódu dál „meaning“; řádek `#meaningRow`, jen pro Free;
   ukládá se jako Zábava až na Uložit). K tomu `tags` a `durationMin/Max`
@@ -355,10 +360,8 @@ gitu, a `normalize()` pole `backlog` zahodí.
   Vzdálenost[Dom,Out,Okl,Ph,100,ČR,EU,O]. Každá skupina má vlastní barvu.
   Mrtvé mapování: „Sousedi“ se přejmenuje na „Sou“, které v žádné skupině není,
   takže se zahodí.
-- **Search a filtr jsou na DVOU místech:** Check panel (`freeSearch` /
-  `freeFilterBar`) i Přehled (`freeSearchOv` / `freeFilterBarOv`). Oba jedou přes
-  jeden `state.freeFilter`, takže jsou vždy v sync. `renderFreeFilterBar` staví
-  všechny `.ffbar`. Pozor: search input dědí globální
+- **Search a filtr** (`freeSearch` / `freeFilterBar`) jedou přes
+  `state.freeFilter`. Pozor: search input dědí globální
   `input[type=text]{margin-bottom:12px}`, nulováno přes
   `.free-search-row .free-search`.
 - **Sémantika filtru (`matchesFreeFilter`):**
@@ -375,7 +378,7 @@ gitu, a `normalize()` pole `backlog` zahodí.
 - **Fuzzy hledání** (sdílené s Litániemi): odstraní diakritiku (NFD) a převede
   na malá písmena, prohledává název a štítky. Nejdřív zkusí substring, pak
   Levenshtein na tokeny (max 0 editací pro ≤3 znaky, 1 pro 4–6, 2 pro ≥7).
-- **„+“ vlevo od `nn/90` v Přehledu Free** (`.tofut` → `addHabitToFuture`):
+- **„+“ vpravo na řádku** (`.tofut` → `addHabitToFuture`):
   pošle stejnojmenný úkol bez data do Tasks / **Chill** s prioritou 1 a
   `freeId` aktivity. Slouží k ranním plánům „co budu večer dělat“. Nehotový
   duplikát v Chill jen toastne.
@@ -450,7 +453,7 @@ Od 20. 11. 2026. Bob musí ČAP jednou za 3 roky vykázat profesní rozvoj
 
 | backlog | role (jak s tím Bob pracuje) | technicky |
 |---|---|---|
-| **Chill** | Večerní radosti: nápady z Free přes „+“. Do 22. 11. 2026 byl jeho top 5 nad kalendářem, teď je tam Mix. | **Druhá rychlá volba.** ✓ na nedatovaném ne-repeat úkolu ho **smaže** (do Done se nearchivuje) a u spárované Free aktivity zazelená dnešek. ✕ (`utRemove`) jen odebere. Řazení a barvy viz 4b′. Fallback všude (neplatný backlog → Chill). |
+| **Chill** | Večerní radosti: nápady z Free přes „+“. Do 22. 11. 2026 byl jeho top 5 nad kalendářem, teď je tam Mix. | **Druhá rychlá volba.** ✓ na nedatovaném ne-repeat úkolu ho **smaže** (do Done se nearchivuje). ✕ (`utRemove`) jen odebere. Řazení a barvy viz 4b′. Fallback všude (neplatný backlog → Chill). |
 | **Wip** | „Work in process“: rozdělané věci. Bob jim dává datum nebo opakování, takže žijou v kalendáři. | **Default backlog nového úkolu** (FAB i kalendář). Schválně **není v rychlých volbách**, jen v dropdownu. |
 | **Done** | Archiv splněných. | ✓ ne-repeat úkolu → `backlog="Done"`, `date=null`, `done=true`. Jen v dropdownu, v sheetu se vybrat nedá. |
 | **Mix** | **Agregátor priorit:** co hoří napříč vlastními backlogy. | Virtuální, nic v něm nebydlí. Viz 4b. **První rychlá volba** a top 7 je **nad kalendářem** (od 22. 11. 2026). |
@@ -473,7 +476,7 @@ Systémové backlogy (Chill/Done/Wip/Mix) nejdou smazat ani přejmenovat
   normální `prioColor`.
 - **Řazení:** smysl DESC, zábava DESC, createdAt ASC. Nespárované úkoly jsou na
   konci podle vlastní priority.
-- **✓** = úkol zmizí, `daily` +1 done, ve Free `log[habit][dnes]="done"`.
+- **✓** = úkol zmizí, `daily` +1 done. Do Free se nic nezapisuje.
 - **✕** = jen odebrat, žádná červená, nic se nepřesouvá.
 
 ### 4b. Mix — agregátor (`backlogTasks("Mix")`)
@@ -557,8 +560,7 @@ skupiny. Tlačítko „‹ Zpět“ vrací na default obrazovku.
 Co jednotlivé akce dělají:
 - **✓ (`utComplete`):** +1 done k **dnešku** v `daily`, piňa 🍹 a hlas (viz 7).
   - Repeat → respawn (viz 4f).
-  - Nedatovaný ne-repeat v **Chill** → úkol se **smaže** a spárovaná Free
-    aktivita dostane dnes zelenou.
+  - Nedatovaný ne-repeat v **Chill** → úkol se **smaže**.
   - Jinak → Done (`date=null`, `done=true`).
 - **✕ (`utMiss`):** +1 missed k dnešku, přesune úkol na zítřek. Platí pro
   repeat i ne-repeat a je to **jediný zdroj červené**.
@@ -1031,7 +1033,6 @@ novou zruší (`cancel()`).
 - V Done není ✓ (žádná falešná zelená a piňa).
 - Spánek bere `23:20`.
 - Reset filtru Litánií zhasne ☆.
-- Detail Free píše „zábava · pocit“.
 - Text empty-state Garminu a zastaralé komentáře v kódu.
 
 **Známé drobnosti, vědomě nechané být:**
@@ -1057,7 +1058,7 @@ v Tasks spolu „pročistí“.
 **Mapa souboru** (orientačně, hledej `grep -n`):
 1. `<style>` (`:root` kolem ř. 15).
 2. HTML: header s ⚙, pager s 5 tečkami, 6× `<section class="page">` (Progress 2
-   panely, Tasks 1, Habits 2, Free 2, Move 5, Litánie 2), nav (~916), sheety a
+   panely, Tasks 1, Habits 2, Free 1, Move 5, Litánie 2), nav (~916), sheety a
    modaly.
 3. `<script>`:
    1. Konstanty (`TAG_GROUPS`, `LIT_COLS`, `EDU_CATS`…), `var state = load()`,

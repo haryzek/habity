@@ -17,11 +17,12 @@ Move. Appka se otevírá na **Tasks**.
 
 **Švihnutím doleva/doprava** (nebo klikem na tečky nahoře) přepínáš plochy
 uvnitř sekce:
-- **Habits a Free:** **Check** (dnešek, odškrtávání) a **Přehled** (mřížka
-  90 dnů). Otevírají se rovnou na Přehledu.
+- **Habits:** **Check** (dnešek, odškrtávání) a **Přehled** (mřížka
+  90 dnů). Otevírá se rovnou na Přehledu.
 - **Move:** pět ploch: Nálada · Spánek · Garmin · Běh · Otužování.
 - **Litánie:** dvě plochy: Litánie · Otázky.
-- **Progress a Tasks** mají jen jednu plochu, tečky tam nejsou.
+- **Progress:** dvě plochy: Projekty · Vzdělávání.
+- **Tasks a Free** mají jen jednu plochu, tečky tam nejsou.
 
 **Kulaté „+“ vpravo dole** přidá položku do otevřené sekce. V Litániích jde
 nová položka do plochy, na které zrovna jsi. V Move se „+“ neukazuje, tam
@@ -94,10 +95,12 @@ Návyky s hvězdičkou ★ tvoří skupinu **Godzilla**: modrý den = žádný z
 ten den nebyl červený.
 
 ### Free — volnočasové aktivity
-To samé jako Habits, ale místo priority mají **Zábavu** (1–10), k tomu
-**štítky** a **délku**. Nahoře je **hledání** (snese i překlepy) a **filtr**
-podle štítků, zábavy a času. **„+“ u čísla v Přehledu** pošle aktivitu do
-Tasks / Chill jako plán na večer.
+Seznam pro inspiraci, co dělat večer nebo o víkendu. Nic se tu neodškrtává.
+Každá aktivita má **Zábavu** (Z, 1–10) a **Pocit** (P, 1–10: jestli z toho
+budeš mít dobrý pocit ze sebe), k tomu **štítky** a **délku**. Nahoře je
+**hledání** (snese i překlepy) a **filtr** podle štítků, zábavy, pocitu a
+času, i s řazením. Klik na název otevře editaci (tam se i maže). **„+“
+vpravo** pošle aktivitu do Tasks / Chill jako plán na večer.
 
 ### Move — tělo a pohyb
 Každý den = jedno kolečko, řádek = týden (pondělí vlevo, nejnovější nahoře).
