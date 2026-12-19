@@ -453,7 +453,7 @@ Od 20. 11. 2026. Bob musí ČAP jednou za 3 roky vykázat profesní rozvoj
 
 | backlog | role (jak s tím Bob pracuje) | technicky |
 |---|---|---|
-| **Chill** | Večerní radosti: nápady z Free přes „+“. Do 22. 11. 2026 byl jeho top 5 nad kalendářem, teď je tam Mix. | **Druhá rychlá volba.** ✓ na nedatovaném ne-repeat úkolu ho **smaže** (do Done se nearchivuje). ✕ (`utRemove`) jen odebere. Řazení a barvy viz 4b′. Fallback všude (neplatný backlog → Chill). |
+| **Chill** | Večerní radosti: nápady z Free přes „+“. Do 22. 11. 2026 byl jeho top 5 nad kalendářem, teď je tam Mix. | **Druhá rychlá volba.** V seznamu **není ✓, jen ✕** (`utRemove`), které úkol odebere. Řazení a barvy viz 4b′. Fallback všude (neplatný backlog → Chill). |
 | **Wip** | „Work in process“: rozdělané věci. Bob jim dává datum nebo opakování, takže žijou v kalendáři. | **Default backlog nového úkolu** (FAB i kalendář). Schválně **není v rychlých volbách**, jen v dropdownu. |
 | **Done** | Archiv splněných. | ✓ ne-repeat úkolu → `backlog="Done"`, `date=null`, `done=true`. Jen v dropdownu, v sheetu se vybrat nedá. |
 | **Mix** | **Agregátor priorit:** co hoří napříč vlastními backlogy. | Virtuální, nic v něm nebydlí. Viz 4b. **První rychlá volba** a top 7 je **nad kalendářem** (od 22. 11. 2026). |
@@ -476,8 +476,8 @@ Systémové backlogy (Chill/Done/Wip/Mix) nejdou smazat ani přejmenovat
   normální `prioColor`.
 - **Řazení:** smysl DESC, zábava DESC, createdAt ASC. Nespárované úkoly jsou na
   konci podle vlastní priority.
-- **✓** = úkol zmizí, `daily` +1 done. Do Free se nic nezapisuje.
-- **✕** = jen odebrat, žádná červená, nic se nepřesouvá.
+- **Jen ✕** = odebrat. Nic se nezaznamenává (`daily`, Done ani Free) a není
+  piňa. Datovaný Chill úkol v kalendáři má normální akce včetně ✓ → Done.
 
 ### 4b. Mix — agregátor (`backlogTasks("Mix")`)
 
@@ -560,7 +560,7 @@ skupiny. Tlačítko „‹ Zpět“ vrací na default obrazovku.
 Co jednotlivé akce dělají:
 - **✓ (`utComplete`):** +1 done k **dnešku** v `daily`, piňa 🍹 a hlas (viz 7).
   - Repeat → respawn (viz 4f).
-  - Nedatovaný ne-repeat v **Chill** → úkol se **smaže**.
+  - V seznamu **Chill** ✓ není (viz 4b′).
   - Jinak → Done (`date=null`, `done=true`).
 - **✕ (`utMiss`):** +1 missed k dnešku, přesune úkol na zítřek. Platí pro
   repeat i ne-repeat a je to **jediný zdroj červené**.

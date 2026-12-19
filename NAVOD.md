@@ -60,8 +60,8 @@ Přes „→ projekt…“ z úkolu uděláš krok projektu v Progressu. Pozor, 
 nejde vrátit.
 
 **Systémové backlogy:**
-- **Chill:** večerní nápady (sem posílá „+“ z Free). Odškrtnutý úkol z Chill
-  prostě zmizí.
+- **Chill:** večerní nápady (sem posílá „+“ z Free). Nic se tu
+  neodškrtává, ✕ položku jen odebere ze seznamu.
 - **Wip:** rozdělané věci. Sem jde každý nový úkol, pokud nevybereš jiný
   backlog.
 - **Done:** archiv splněných.

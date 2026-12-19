@@ -3199,9 +3199,6 @@ function utComplete(t){
       if(t.bouncer && t.bouncer.date) t.bouncer = {date:nd};
       t.done = false;
     }
-  } else if(t.backlog==="Chill" && t.date===null){
-    // Chill: odškrtnutý úkol prostě zmizí, do Done se nearchivuje
-    state.utasks = state.utasks.filter(function(x){ return x!==t; });
   } else {
     // ne-repeat: do Done, bez data
     t.backlog = "Done";
@@ -3281,8 +3278,9 @@ function makeUtaskRow(t, ctx, showHome){
     var no = mkBtn("no","✕", function(){ utMiss(t); });
     acts.appendChild(ok); acts.appendChild(mv1); acts.appendChild(mv7); acts.appendChild(no);
   } else {
-    // backlog: jen ✓ (do Done); Done je log, tam se nic neodškrtává
-    if(t.backlog!=="Done"){
+    // backlog: jen ✓ (do Done); Done je log, tam se nic neodškrtává,
+    // Chill je seznam pro inspiraci, tam je místo ✓ jen ✕
+    if(t.backlog!=="Done" && t.backlog!=="Chill"){
       var okb = mkBtn("ok","✓", function(){ utComplete(t); });
       acts.appendChild(okb);
     }
