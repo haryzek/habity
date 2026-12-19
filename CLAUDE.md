@@ -24,7 +24,7 @@ pracovní pravidla.
   `netlify deploy --prod --no-build --dir <složka> --site starlit-empanada-417a72`. Jen s Bobovým gou.
 - Data jsou jen v localStorage `habity.v2` (+ JSON export). Nové pole přidává
   `normalize()` nedestruktivně. Na systémové backlogy Tasks je verze `blV`
-  (teď 3).
+  (teď 4).
 - Sekce (`curSection`): 0 Progress · 1 Tasks (start) · 2 Habits · 3 Free ·
   4 Move · 5 Litánie. V navu je Litánie první zleva, ale index má 5.
 - Klíče ve `state` nesedí na UI: `tasks` = Progress, `utasks` = Tasks,

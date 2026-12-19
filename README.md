@@ -114,7 +114,7 @@ konec a tab umísti, kam chceš.**
 | 0 | **Progress** | 2: Projekty · Vzdělávání | 0 | Projekty s odškrtávacími kroky, vážený progres (3c). Druhá plocha = evidence vzdělávání pro ČAP (3d). |
 | 1 | **Tasks** | 1 (Mix náhled + kalendář; v něm i backlog view) | 0 | Kalendářní task manager s backlogy a repeaty (4). **Startovní sekce** (`curSection=1`). |
 | 2 | **Habits** | 2: Check · Přehled | **1 (Přehled)** | Habit tracker, mřížka 90 dnů (3a). |
-| 3 | **Free** | 1: seznam | 0 | Seznam volnočasových aktivit pro inspiraci, se štítky, filtrem a hledáním (3b). Nic se nezaznamenává. |
+| 3 | **Free** | 2: Chill · seznam | 0 (Chill) | Chill = dočasný výběr na dnešní večer / víkend. Seznam = všechny volnočasové aktivity se štítky, filtrem a hledáním (3b). Nic se nezaznamenává. |
 | 4 | **Move** | 5: Nálada · Spánek · Garmin · Běh · Otužování | 0 (Nálada) | Kolečka po týdnech (5). |
 | 5 | **Litánie** | 2: Litánie · Otázky | 0 | Dvě kolekce vět s tagy. **Soukromá data** (6). |
 
@@ -145,19 +145,20 @@ název sekce, jen v **Move** a **Litániích** se mění podle plochy:
   výšku nejdelší plochy sekce a krátká plocha by scrollovala do prázdna.
   Skládá se až po dojetí animace (260 ms); swipe je přes `unfoldPanels`
   rozloží hned, jak se gesto rozhodne pro vodorovný směr.
-- **Pager** (5 teček nahoře): na Tasks a Free je schovaný přes
+- **Pager** (5 teček nahoře): na Tasks je schovaný přes
   `visibility:hidden` (ať layout neposkakuje). Tečky 2–4 jsou vidět jen v Move.
-  Progress, Habits a Litánie mají 2 tečky.
+  Progress, Habits, Free a Litánie mají 2 tečky.
 - **`updateUI()`** je centrální. Volá `resetScrollOnPageChange()` (při změně
   `sekce:view` odscrolluje nahoru), posune tracky, přepne
   `.page.active` / `.tab.active` / tečky, nastaví `hTitle` a pager a **schová
-  FAB jen na Move**.
+  FAB na Move a na ploše Chill**.
 - **FAB „+“:**
   - Progress: když je rozbalený **právě jeden** projekt, přidá do něj krok
     (`openTaskSheet(id,true)`), jinak založí nový projekt. Na ploše
     Vzdělávání (view 1) `openEduSheet(null)`.
   - Tasks: `openUtSheet(null)`.
-  - Habits / Free: `openSheet(curSection-2, null)`.
+  - Habits / Free: `openSheet(curSection-2, null)`. Nová Free aktivita jde jen
+    do seznamu, ne do Chill.
   - Litánie: `openLitSheet(curView===1 ? LIT_COLS.ot : LIT_COLS.lit, null)`.
   - Move: nic (FAB je schovaný).
 - **Klávesnice a sheety:** `visualViewport` nastavuje CSS proměnné
@@ -247,6 +248,7 @@ neudržuje a odkazuje sem. Platí tohle:
                  priority:1-10,        // v UI „Zábava“ (badge Z{n}), filtr funMin
                  meaning:1-10,         // v UI „Pocit“ / „Dobrý pocit ze sebe“, filtr meaningMin; chybí → 5
                  createdAt:ms,
+                 chill:bool,           // je na ploše Chill (dočasný výběr)
                  tags:[…],             // z TAG_GROUPS; neznámé se zahodí, TAG_RENAME migruje
                  durationMin:0-16,     // index do DURATION_TICKS, default 0
                  durationMax:0-16} ],  // default 3 (=30min); normalize prohodí min>max
@@ -263,18 +265,17 @@ neudržuje a odkazuje sem. Platí tohle:
             // ŽÁDNÉ priority: pořadí = pořadí v poli
 
   // ----- TASKS -----
-  backlogs: ["Chill","Done","Wip","Mix", …vlastní],  // první čtyři garantované, systémové
-  blV: 3,                     // verze systémových backlogů: <2 Wip→Chill + Future→Wip; <3 vlastní „Mix“→„Mix 2“
-  taskBacklogSel: ["Chill"],  // poslední výběr backlogů (jen existující)
+  backlogs: ["Done","Wip","Mix", …vlastní],  // první tři garantované, systémové
+  blV: 4,                     // verze systémových backlogů: <2 Wip→Chill + Future→Wip; <3 vlastní „Mix“→„Mix 2“; <4 Chill → Free
+  taskBacklogSel: ["Wip"],  // poslední výběr backlogů (jen existující)
   mixMinPrio: 10,             // práh agregátoru Mix (1-10), „N a víc“
   backlogOrder: { [název]: n>=1 },   // pořadí prefixů v rychlých volbách (není v blankState, doplní normalize)
   utasks: [ {id:"u…", name, priority:1-10 (def 1), createdAt,
              date:"YYYY-MM-DD"|null,  // null = bydlí v backlogu; jinak v kalendáři
-             backlog:"Chill",         // domovský backlog; nikdy "Mix" (normalize → Chill), neplatný → Chill
+             backlog:"Wip",           // domovský backlog; nikdy "Mix" (normalize → Wip), neplatný → Wip
              repeat:"none"|"daily"|"weekly"|"biweekly"|"monthly"|"quarterly"|"halfyear"|"yearly",
              bouncer:null|{dow:0-6}|{date:"YYYY-MM-DD"},
-             done:bool,
-             freeId:"h…"|null} ],     // Chill úkol poslaný „+“ z Free → id Free aktivity
+             done:bool} ],
   daily: { "YYYY-MM-DD": {done:n, missed:n} },   // denní agregát; počítá se, nikde se nezobrazuje
 
   // ----- MOVE (sekce 5) -----
@@ -337,8 +338,23 @@ neudržuje a odkazuje sem. Platí tohle:
 
 ### 3b. Free (`sections[1]`)
 
-**Seznam pro inspiraci, ne tracker** (od 19. 12. 2026). Jediná plocha
-(`renderFreeList`), řádek = název (klik → editace) · `Z{n} P{n}` (Zábava,
+**Seznam pro inspiraci, ne tracker** (od 19. 12. 2026). Dvě plochy:
+
+- **Chill** (view 0, default, `renderChillList`): dočasný výběr, co dělat dnes
+  večer nebo o víkendu. Bob ho ráno naplní pluskem ze seznamu a pak z něj
+  vyřazuje. Nejsou to kopie, jen značka `habit.chill`, takže změny i smazání
+  aktivity platí na obou plochách.
+  - Řádek = proužek · název (klik → editace) · **✕**, které jen zhasne značku.
+    Bez filtru, hledání, FABu a ✓; filtr seznamu tu neplatí.
+  - Proužek: červený (`--missed`), když `meaning > priority` (pocit převažuje
+    nad zábavou), jinak zelený (`--done`).
+  - Řazení: pocit DESC, zábava DESC, createdAt ASC.
+  - Do 19. 12. 2026 byl Chill systémový backlog v Tasks. Migrace `blV<4`:
+    nedatovaný úkol s dvojčetem ve Free (`freeId`, jinak název) → `chill:true`,
+    cokoli jiného → Wip.
+- **Seznam** (view 1, `renderFreeList`): všechny aktivity, vše níže platí pro něj.
+
+Řádek seznamu = název (klik → editace) · `Z{n} P{n}` (Zábava,
 Pocit) · „+“ do Chill. Maže se v editaci. Čtverečkový Přehled, ✓/✕ i detail
 jsou pro Free zrušené a nic nového se do `sections[1].log` nezapisuje. Stará
 historie v datech zůstává, jen se nezobrazuje.
@@ -378,10 +394,8 @@ gitu, a `normalize()` pole `backlog` zahodí.
 - **Fuzzy hledání** (sdílené s Litániemi): odstraní diakritiku (NFD) a převede
   na malá písmena, prohledává název a štítky. Nejdřív zkusí substring, pak
   Levenshtein na tokeny (max 0 editací pro ≤3 znaky, 1 pro 4–6, 2 pro ≥7).
-- **„+“ vpravo na řádku** (`.tofut` → `addHabitToFuture`):
-  pošle stejnojmenný úkol bez data do Tasks / **Chill** s prioritou 1 a
-  `freeId` aktivity. Slouží k ranním plánům „co budu večer dělat“. Nehotový
-  duplikát v Chill jen toastne.
+- **„+“ vpravo na řádku** (`.tofut` → `addToChill`): dá aktivitu na plochu
+  **Chill**. Když už tam je, jen toastne.
 
 ### 3c. Progress (`state.tasks`) — vážený checklist, pořadí místo priorit
 
@@ -453,36 +467,24 @@ Od 20. 11. 2026. Bob musí ČAP jednou za 3 roky vykázat profesní rozvoj
 
 | backlog | role (jak s tím Bob pracuje) | technicky |
 |---|---|---|
-| **Chill** | Večerní radosti: nápady z Free přes „+“. Do 22. 11. 2026 byl jeho top 5 nad kalendářem, teď je tam Mix. | **Druhá rychlá volba.** V seznamu **není ✓, jen ✕** (`utRemove`), které úkol odebere. Řazení a barvy viz 4b′. Fallback všude (neplatný backlog → Chill). |
 | **Wip** | „Work in process“: rozdělané věci. Bob jim dává datum nebo opakování, takže žijou v kalendáři. | **Default backlog nového úkolu** (FAB i kalendář). Schválně **není v rychlých volbách**, jen v dropdownu. |
 | **Done** | Archiv splněných. | ✓ ne-repeat úkolu → `backlog="Done"`, `date=null`, `done=true`. Jen v dropdownu, v sheetu se vybrat nedá. |
 | **Mix** | **Agregátor priorit:** co hoří napříč vlastními backlogy. | Virtuální, nic v něm nebydlí. Viz 4b. **První rychlá volba** a top 7 je **nad kalendářem** (od 22. 11. 2026). |
 
 Historie názvů: **1. 10. 2026** se přejmenovaly systémové backlogy (starý
 Wip → **Chill**, starý Future → **Wip**, migrace `blV<2`). **9. 10. 2026** přibyl
-**Mix** (`blV<3`: případný vlastní backlog „Mix“ se přejmenuje na „Mix 2“).
-**Future už neexistuje.**
+**Mix** (`blV<3`: případný vlastní backlog „Mix“ se přejmenuje na „Mix 2“). **19. 12. 2026** se Chill
+odstěhoval do Free (`blV<4`, viz 3b). **Future ani Chill v Tasks už neexistují**,
+fallback pro neplatný backlog je **Wip**.
 
-Systémové backlogy (Chill/Done/Wip/Mix) nejdou smazat ani přejmenovat
+Systémové backlogy (Done/Wip/Mix) nejdou smazat ani přejmenovat
 (`BACKLOG_SCOPES.tasks.protectedNames`). V pickeru jsou nahoře a tučně v pořadí
-`SYS_BL = ["Done","Wip","Chill","Mix"]`.
-
-### 4b′. Chill ↔ Free (`chillFreeHabit`, `sortChill`)
-
-- Úkol v Chill se páruje s Free aktivitou přes `freeId`, starší úkoly bez něj
-  podle **stejného názvu**.
-- **Proužek:** červený (`--missed`), když `meaning > priority` (smysl
-  převažuje nad zábavou), jinak zelený (`--done`). Nespárovaný úkol má
-  normální `prioColor`.
-- **Řazení:** smysl DESC, zábava DESC, createdAt ASC. Nespárované úkoly jsou na
-  konci podle vlastní priority.
-- **Jen ✕** = odebrat. Nic se nezaznamenává (`daily`, Done ani Free) a není
-  piňa. Datovaný Chill úkol v kalendáři má normální akce včetně ✓ → Done.
+`SYS_BL = ["Done","Wip","Mix"]`.
 
 ### 4b. Mix — agregátor (`backlogTasks("Mix")`)
 
 - Ukazuje **nedatované** úkoly s `priority >= state.mixMinPrio` ze všech
-  backlogů **kromě** `MIX_EXCLUDE = ["Chill","Done","Wip","Mix"]`. Řazení je
+  backlogů **kromě** `MIX_EXCLUDE = ["Done","Wip","Mix"]`. Řazení je
   priorita DESC, pak createdAt ASC.
 - **Slider „Priorita od“** (`#mixPrioRow` / `#mixPrio`) je hned pod roletou a
   vidět jen, když je Mix ve výběru. Rozsah 1–10, **default 10** (jen desítky).
@@ -491,7 +493,7 @@ Systémové backlogy (Chill/Done/Wip/Mix) nejdou smazat ani přejmenovat
   - není v pickeru sheetu (`fillBacklogPicker` vynechá Done a Mix),
   - skupina Mix nemá „+“,
   - když default backlog sheetu vyjde Mix, nahradí se Wip,
-  - `normalize()` přesune případný úkol s `backlog:"Mix"` do Chill.
+  - `normalize()` přesune případný úkol s `backlog:"Mix"` do Wip.
 - Řádky v Mixu mají vpravo šedý štítek **domovského backlogu** (`.thome`,
   `makeUtaskRow(t, ctx, showHome)`).
 - **Multi-výběr bez duplicit** (`seen` v `renderBlogView`): úkol se ukáže jen
@@ -506,7 +508,7 @@ Jedna scroll-plocha, shora dolů:
    - Vlevo je **mini dropdown**, jen šipka (`.wip-sel--mini`, `data-notext`).
      Otevře picker s multi-výběrem.
    - Vedle je **vodorovně scrollovatelný řádek rychlých voleb** (`#blogQuickRow`,
-     `renderBlogQuick()`): **MIX · CHILL ·** a pak prefixy.
+     `renderBlogQuick()`): **MIX** a pak prefixy.
    - **Prefix** = první dvě písmena názvu vlastního backlogu, když jsou obě
      velká (`isUpperLetter`). Systémové backlogy se nepočítají.
    - Prefixy se řadí podle **`state.backlogOrder`** (skupina bere nejnižší
@@ -540,14 +542,13 @@ skupiny. Tlačítko „‹ Zpět“ vrací na default obrazovku.
 - **Multi-výběr:** checkboxy a dole Reset · Zrušit · Potvrdit. Reset jen odškrtá
   a sheet nechá otevřený. Výběr se nepamatuje (otevře se prázdný).
 - **Klik na název backlogu** (ne na checkbox) otevře rovnou jeho backlog view.
-  Volba Chill v hlavním dropdownu nedělá nic („jsi doma“).
 - U vlastních backlogů jsou na řádku dvě ikony:
   - **✎** otevře editaci backlogu (`#blEditScrim`): název + „Pořadí v rychlých
     volbách“ (celé číslo ≥1, prázdné = na konec). Kontroluje duplicitu.
     Přejmenování (`renameTaskBacklog`) přepíše název na úkolech, ve výběru, v
     `backlogOrder` i v otevřeném sheetu.
   - **✕** smaže backlog (`deleteTaskBacklog`). Smaže jeho **nedatované** úkoly
-    a datované přesune do Chill.
+    a datované přesune do Wip.
 
 ### 4d. Akce na úkolu
 
@@ -560,7 +561,6 @@ skupiny. Tlačítko „‹ Zpět“ vrací na default obrazovku.
 Co jednotlivé akce dělají:
 - **✓ (`utComplete`):** +1 done k **dnešku** v `daily`, piňa 🍹 a hlas (viz 7).
   - Repeat → respawn (viz 4f).
-  - V seznamu **Chill** ✓ není (viz 4b′).
   - Jinak → Done (`date=null`, `done=true`).
 - **✕ (`utMiss`):** +1 missed k dnešku, přesune úkol na zítřek. Platí pro
   repeat i ne-repeat a je to **jediný zdroj červené**.
@@ -1015,7 +1015,7 @@ novou zruší (`cancel()`).
 
 **HOTOVÉ a otestované:**
 - Repeat respawn (Node simulace 7 scénářů).
-- Migrace v2, `blV` 2 i 3.
+- Migrace v2, `blV` 2, 3 i 4.
 - Celá navigace.
 - Move a Garmin pipeline (v provozu, 3× denně).
 - Otužování (kalibrace na Bobových číslech; zimní sezóna ukáže, jestli strop
@@ -1029,7 +1029,7 @@ novou zruší (`cancel()`).
 
 **Opraveno po auditu 11. 10. 2026:**
 - `»` u propadlého úkolu.
-- Editace úkolu v Done ho nevyhodí do Chill.
+- Editace úkolu v Done ho nevyhodí do jiného backlogu.
 - V Done není ✓ (žádná falešná zelená a piňa).
 - Spánek bere `23:20`.
 - Reset filtru Litánií zhasne ☆.

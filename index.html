@@ -178,7 +178,7 @@
   .tg.yes.on{background:var(--done);border-color:var(--done);color:#16130E;}
   .tg.no.on{background:var(--missed);border-color:var(--missed);color:#16130E;}
   .tg:active{transform:scale(.92);}
-  /* Free: „+“ pošle aktivitu do Tasks/Chill */
+  /* Free: „+“ dá aktivitu na stránku Chill */
   .tg.tofut{font-size:17px;line-height:1;padding:0;}
   .tg.tofut:active{border-color:var(--accent);color:var(--accent);}
 
@@ -433,7 +433,7 @@
   .picker-del:active{color:var(--missed);}
   .picker-edit{font-size:14px;}
   .picker-edit:active{color:var(--accent);}
-  /* systémové backlogy (Done/Wip/Chill/Mix) nahoře a tučně */
+  /* systémové backlogy (Done/Wip/Mix) nahoře a tučně */
   .picker-item.sys .picker-label{font-weight:700;}
   .picker-check{
     width:16px;height:16px;border-radius:4px;border:1.5px solid var(--dim);flex-shrink:0;
@@ -829,7 +829,7 @@
           <div class="wipbar" id="wipBar">
             <select class="wip-sel" id="wipSelect" style="display:none"></select>
             <button type="button" class="wip-sel wip-sel--mini fsel-trigger" id="wipSelectBtn" data-target="wipSelect" data-scope="tasks" data-multi="1" data-notext="1" title="Backlogy"></button>
-            <!-- rychlé volby (CHILL/MIX + prefixy) se generují v renderBlogQuick() -->
+            <!-- rychlé volby (MIX + prefixy) se generují v renderBlogQuick() -->
             <div class="blog-quick-row" id="blogQuickRow"></div>
           </div>
           <div class="wip-wrap" id="wipPreview"></div>
@@ -880,6 +880,13 @@
   <!-- SEKCE: VOLNO (Check / Užívání si) -->
   <section class="page" id="secVolno">
     <div class="track" id="trackVolno">
+      <!-- Chill: dočasný výběr na dnešní večer / víkend (habit.chill) -->
+      <div class="panel">
+        <div id="chillList"></div>
+        <div class="empty-state" id="chillEmpty" style="display:none">
+          Chill je prázdný.<br>Přejeď na seznam a ťukni u činnosti na <b style="color:var(--accent)">+</b>.
+        </div>
+      </div>
       <div class="panel">
         <div class="free-search-row">
           <input type="text" id="freeSearch" class="free-search" placeholder="Hledat…" autocomplete="off">
@@ -1422,7 +1429,7 @@ var KEY = "habity.v2";
 var OLDKEY = "habity.v1";
 var GRID = 90;       // čtverečků na projekt (dnes jen poměry mini proužku v Progressu)
 var curSection = 1;  // 0..5 – aktivní sekce (Progress/Tasks/Habits/Free/Move/Litánie), volí se tabama dole
-var curView = 0;     // index plochy v sekci (Habits: 0=Check 1=Přehled; Free jen 0; Move 0–4; Litánie 0–1), GLOBÁLNÍ
+var curView = 0;     // index plochy v sekci (Habits: 0=Check 1=Přehled; Free: 0=Chill 1=seznam; Move 0–4; Litánie 0–1), GLOBÁLNÍ
 var WIP_PREVIEW_MIN = 7;
 
 var TAG_GROUPS = [
@@ -1610,9 +1617,9 @@ function blankState(){
   // hrBase/hrCap dle Bobova režimu — klidový ~55, zátěž ~130)
   var s = {
     sections:[ {habits:[],log:{}}, {habits:[],log:{}} ],
-    tasks:[], backlogs:["Chill","Done","Wip","Mix"], utasks:[], daily:{},
-    blV:3,   // verze systémových backlogů (2 = Chill/Done/Wip, 3 = + Mix, viz migrace v normalize)
-    taskBacklogSel:["Chill"],
+    tasks:[], backlogs:["Done","Wip","Mix"], utasks:[], daily:{},
+    blV:4,   // verze systémových backlogů (2 = Chill/Done/Wip, 3 = + Mix, 4 = Chill pryč do Free, viz migrace v normalize)
+    taskBacklogSel:["Wip"],
     mixMinPrio:10,  // práh priority agregátoru Mix (slider v pohledu Mix), N = N a víc
     freeFilter:{ tags:{}, durationMin:0, durationMax:16, funMin:1, meaningMin:1, sort:"fun", expanded:false, search:"" },
     // days = data ze syncu (přepisuje import); overrides = ruční přepisy dne, které
@@ -1688,6 +1695,7 @@ function normalize(o){
               priority: (typeof h.priority==="number") ? h.priority : 5,
               meaning: (typeof h.meaning==="number" && h.meaning>=1 && h.meaning<=10) ? Math.round(h.meaning) : 5,
               createdAt: h.createdAt || Date.now(),
+              chill: h.chill===true,
               tags: tags,
               durationMin: dmin,
               durationMax: dmax
@@ -1773,8 +1781,27 @@ function normalize(o){
       o.backlogOrder["Mix 2"] = o.backlogOrder["Mix"]; delete o.backlogOrder["Mix"];
     }
   }
-  // backlogy: Chill, Done, Wip a Mix jsou vždy garantované a první čtyři
-  var bl = ["Chill","Done","Wip","Mix"];
+  // migrace blV<4: Chill se odstěhoval z Tasks do Free (habit.chill). Nedatovaný
+  // úkol s dvojčetem ve Free (freeId, jinak stejný název) → značka na aktivitě,
+  // cokoli jiného z Chill → Wip, ať se nic neztratí.
+  if(!(o.blV>=4)){
+    if(Array.isArray(o.utasks)) o.utasks = o.utasks.filter(function(t){
+      if(!t || typeof t!=="object" || t.backlog!=="Chill") return true;
+      if(!t.date && !t.done && (!t.repeat || t.repeat==="none")){
+        var fhs = s.sections[1].habits;
+        var fh = fhs.filter(function(h){ return t.freeId && h.id===t.freeId; })[0]
+              || fhs.filter(function(h){ return h.name===t.name; })[0];
+        if(fh){ fh.chill = true; return false; }
+      }
+      t.backlog = "Wip";
+      return true;
+    });
+    var noChill = function(n){ return n!=="Chill"; };
+    if(Array.isArray(o.backlogs)) o.backlogs = o.backlogs.filter(noChill);
+    if(Array.isArray(o.taskBacklogSel)) o.taskBacklogSel = o.taskBacklogSel.filter(noChill);
+  }
+  // backlogy: Done, Wip a Mix jsou vždy garantované a první tři
+  var bl = ["Done","Wip","Mix"];
   if(Array.isArray(o.backlogs)){
     o.backlogs.forEach(function(name){
       if(typeof name==="string"){
@@ -1790,7 +1817,7 @@ function normalize(o){
       if(typeof name==="string" && bl.indexOf(name)>=0 && tbs.indexOf(name)===-1) tbs.push(name);
     });
   }
-  s.taskBacklogSel = tbs.length ? tbs : ["Chill"];
+  s.taskBacklogSel = tbs.length ? tbs : ["Wip"];
   if(typeof o.mixMinPrio==="number" && o.mixMinPrio>=1 && o.mixMinPrio<=10) s.mixMinPrio = Math.round(o.mixMinPrio);
   // pořadí backlogů v řádku rychlých voleb: { název: číslo }, chybí = na konec
   var bo = {};
@@ -1812,7 +1839,7 @@ function normalize(o){
           if(typeof t.bouncer.dow==="number" && t.bouncer.dow>=0 && t.bouncer.dow<=6) bnc = {dow:t.bouncer.dow};
           else if(typeof t.bouncer.date==="string" && /^\d{4}-\d{2}-\d{2}$/.test(t.bouncer.date)) bnc = {date:t.bouncer.date};
         }
-        var bk = (typeof t.backlog==="string" && bl.indexOf(t.backlog)>=0 && t.backlog!=="Mix") ? t.backlog : "Chill";
+        var bk = (typeof t.backlog==="string" && bl.indexOf(t.backlog)>=0 && t.backlog!=="Mix") ? t.backlog : "Wip";
         return {
           id: t.id || ("u"+Date.now()+Math.random().toString(36).slice(2,6)),
           name: t.name,
@@ -1822,8 +1849,7 @@ function normalize(o){
           backlog: bk,
           repeat: rep,
           bouncer: bnc,
-          done: !!t.done,
-          freeId: (typeof t.freeId==="string") ? t.freeId : null
+          done: !!t.done
         };
       });
   }
@@ -2352,7 +2378,7 @@ document.addEventListener("pointerdown", function(e){
   }
 });
 
-/* Free = seznam pro inspiraci, nic se nezaznamenává: název · Zábava · Pocit · „+“ do Chill */
+/* Free = seznam pro inspiraci, nic se nezaznamenává: název · Zábava · Pocit · „+“ na stránku Chill */
 function renderFreeList(){
   var list = document.getElementById("todayList1");
   var hs = sortedHabits(1).filter(function(h){ return matchesFreeFilter(h, state.freeFilter); });
@@ -2367,7 +2393,7 @@ function renderFreeList(){
       '<button type="button" class="tg tofut" aria-label="Do Chill">+</button>';
     card.querySelector(".name").textContent = h.name;
     card.querySelector(".name").onclick = function(){ openSheet(1, h.id); };
-    card.querySelector(".tofut").onclick = function(){ addHabitToFuture(h.name, h.id); };
+    card.querySelector(".tofut").onclick = function(){ addToChill(h); };
     list.appendChild(card);
   });
 }
@@ -2478,19 +2504,37 @@ function renderOverviewPanel(si){
     block.appendChild(head); block.appendChild(grid); list.appendChild(block);
   });
 }
-// Free → Tasks: ranní plánování. Stejnojmenný task bez data do backlogu Chill
-// (priorita 1 = default sheetu). Nehotový duplikát tam podruhé nedáváme.
-function addHabitToFuture(name, habitId){
-  var dup = state.utasks.some(function(t){ return t.name===name && t.date===null && t.backlog==="Chill" && !t.done; });
-  if(dup){ toast('„'+name+'“ už v Chill je.'); return; }
-  state.utasks.push({
-    id:"u"+Date.now()+Math.random().toString(36).slice(2,6),
-    name:name, priority:1, createdAt:Date.now(),
-    date:null, backlog:"Chill", repeat:"none", bouncer:null, done:false,
-    freeId: habitId || null
+/* Chill (první plocha Free) = dočasný výběr, co dělat dnes večer / o víkendu.
+   Jen značka habit.chill: „+“ v seznamu ji zapne, ✕ tady vypne, aktivita zůstává. */
+function habitMeaning(h){ return (typeof h.meaning==="number") ? h.meaning : 5; }
+function addToChill(h){
+  if(h.chill){ toast('„'+h.name+'“ už v Chill je.'); return; }
+  h.chill = true;
+  save(); renderChillList();
+  toast('„'+h.name+'“ přidáno do Chill.');
+}
+function renderChillList(){
+  // pocit DESC, pak zábava DESC, pak createdAt ASC; filtr Free tu neplatí
+  var hs = state.sections[1].habits.filter(function(h){ return h.chill; }).sort(function(a,b){
+    return (habitMeaning(b)-habitMeaning(a)) || (b.priority-a.priority) || (a.createdAt-b.createdAt);
   });
-  save(); renderCheck();
-  toast('„'+name+'“ přidáno do Chill.');
+  var list = document.getElementById("chillList");
+  list.innerHTML = "";
+  document.getElementById("chillEmpty").style.display = hs.length ? "none" : "block";
+  hs.forEach(function(h){
+    var row = document.createElement("div"); row.className = "titem";
+    var stripe = document.createElement("div"); stripe.className = "pstripe";
+    // červená = pocit převažuje nad zábavou, zelená = zábava převažuje nebo stejně
+    stripe.style.background = habitMeaning(h) > h.priority ? "var(--missed)" : "var(--done)";
+    var name = document.createElement("div"); name.className = "tname";
+    name.textContent = h.name;
+    name.onclick = function(){ openSheet(1, h.id); };
+    var acts = document.createElement("div"); acts.className = "tacts";
+    var rm = mkBtn("no","✕", function(){ h.chill = false; save(); renderChillList(); }); rm.title = "Odebrat";
+    acts.appendChild(rm);
+    row.appendChild(stripe); row.appendChild(name); row.appendChild(acts);
+    list.appendChild(row);
+  });
 }
 function renderHeadStat(head, si, habitId){
   var t = today(), c=0;
@@ -3076,27 +3120,7 @@ function sortUtasks(arr){
 /* Mix = agregátor: nedatované úkoly s prioritou >= state.mixMinPrio (slider
    v pohledu Mix, default 10) ze všech backlogů kromě MIX_EXCLUDE.
    Nic v něm nebydlí, nejde do něj vkládat. */
-var MIX_EXCLUDE = ["Chill","Done","Wip","Mix"];
-/* Chill ↔ Free: úkol poslaný „+“ z Free nese freeId; starší úkoly se párují podle názvu. */
-function chillFreeHabit(t){
-  if(!t || t.backlog!=="Chill") return null;
-  var hs = state.sections[1].habits, i;
-  if(t.freeId) for(i=0;i<hs.length;i++) if(hs[i].id===t.freeId) return hs[i];
-  for(i=0;i<hs.length;i++) if(hs[i].name===t.name) return hs[i];
-  return null;
-}
-function habitMeaning(h){ return (typeof h.meaning==="number") ? h.meaning : 5; }
-/* Chill: smysl DESC, pak zábava DESC, pak createdAt ASC; úkoly bez Free habitu na konec */
-function sortChill(arr){
-  return arr.map(function(t){ return {t:t, h:chillFreeHabit(t)}; }).sort(function(a,b){
-    if(!!a.h!==!!b.h) return a.h ? -1 : 1;
-    if(a.h && b.h){
-      var dm = habitMeaning(b.h)-habitMeaning(a.h); if(dm) return dm;
-      var df = b.h.priority-a.h.priority; if(df) return df;
-    } else if(b.t.priority!==a.t.priority) return b.t.priority-a.t.priority;
-    return a.t.createdAt-b.t.createdAt;
-  }).map(function(x){ return x.t; });
-}
+var MIX_EXCLUDE = ["Done","Wip","Mix"];
 /* nedatované úkoly daného backlogu */
 function backlogTasks(name){
   if(name==="Mix"){
@@ -3104,8 +3128,7 @@ function backlogTasks(name){
       return t.date===null && t.priority>=state.mixMinPrio && MIX_EXCLUDE.indexOf(t.backlog)===-1;
     }));
   }
-  var own = state.utasks.filter(function(t){ return t.date===null && t.backlog===name; });
-  return name==="Chill" ? sortChill(own) : sortUtasks(own);
+  return sortUtasks(state.utasks.filter(function(t){ return t.date===null && t.backlog===name; }));
 }
 /* datované úkoly seskupené dle data -> [{dateKey, tasks:[]}] vzestupně */
 function calendarGroups(){
@@ -3215,11 +3238,6 @@ function utMiss(t){
   t.date = key(addDays(today(),1));
   save(); renderCheck();
 }
-/* ✕ v Chill: jen odebrat, nic dalšího */
-function utRemove(t){
-  state.utasks = state.utasks.filter(function(x){ return x!==t; });
-  save(); renderCheck();
-}
 /* přesun bez penalizace */
 function utMove(t, mode){
   var base = t.date ? parseKey(t.date) : today();
@@ -3239,9 +3257,7 @@ function makeUtaskRow(t, ctx, showHome){
 
   var stripe = document.createElement("div");
   stripe.className = "pstripe";
-  var fh = chillFreeHabit(t);
-  // Chill: červená = smysl převažuje nad zábavou, zelená = zábava převažuje nebo stejně
-  stripe.style.background = fh ? (habitMeaning(fh) > fh.priority ? "var(--missed)" : "var(--done)") : prioColor(t.priority);
+  stripe.style.background = prioColor(t.priority);
   row.appendChild(stripe);
 
   var name = document.createElement("div");
@@ -3278,16 +3294,10 @@ function makeUtaskRow(t, ctx, showHome){
     var no = mkBtn("no","✕", function(){ utMiss(t); });
     acts.appendChild(ok); acts.appendChild(mv1); acts.appendChild(mv7); acts.appendChild(no);
   } else {
-    // backlog: jen ✓ (do Done); Done je log, tam se nic neodškrtává,
-    // Chill je seznam pro inspiraci, tam je místo ✓ jen ✕
-    if(t.backlog!=="Done" && t.backlog!=="Chill"){
+    // backlog: jen ✓ (do Done); Done je log, tam se nic neodškrtává
+    if(t.backlog!=="Done"){
       var okb = mkBtn("ok","✓", function(){ utComplete(t); });
       acts.appendChild(okb);
-    }
-    // Chill: ✕ jen odebere ze seznamu (žádná červená, žádný přesun)
-    if(t.backlog==="Chill" && t.date===null){
-      var rmb = mkBtn("no","✕", function(){ utRemove(t); }); rmb.title="Odebrat";
-      acts.appendChild(rmb);
     }
   }
   row.appendChild(acts);
@@ -3303,16 +3313,16 @@ function mkBtn(cls, label, fn){
 
 /* ---- render: Check default (WiP náhled + kalendář) ---- */
 function renderCheckDefault(){
-  // dropdown pro navigaci mezi backlogy (default Chill; volba jiného = skok do backlog view)
+  // dropdown pro navigaci mezi backlogy (volba = skok do backlog view)
   var wsel = document.getElementById("wipSelect");
   if(wsel){
     wsel.innerHTML = "";
     state.backlogs.forEach(function(name){
       var o = document.createElement("option");
       o.value = name; o.textContent = name;
-      if(name==="Chill") o.selected = true;
       wsel.appendChild(o);
     });
+    wsel.selectedIndex = -1; // nic předvybraného, ať jde otevřít kterýkoli backlog
     fselSync("wipSelect");
   }
   renderBlogQuick();
@@ -3348,11 +3358,11 @@ function renderCheckDefault(){
 }
 
 /* ---- render: backlog view ---- */
-var blogCurrent = "Chill";
+var blogCurrent = "Wip";
 function taskSelNames(){
   var s = (state.taskBacklogSel && state.taskBacklogSel.length) ? state.taskBacklogSel : [blogCurrent];
   var out = s.filter(function(n){ return state.backlogs.indexOf(n)>=0; });
-  return out.length ? out : ["Chill"];
+  return out.length ? out : ["Wip"];
 }
 function renderBlogView(){
   var names = taskSelNames();
@@ -3404,7 +3414,7 @@ document.getElementById("mixPrio").oninput = function(){
 function applyTaskBacklogMulti(names){
   var uniq = [];
   names.forEach(function(n){ if(state.backlogs.indexOf(n)>=0 && uniq.indexOf(n)===-1) uniq.push(n); });
-  if(!uniq.length) uniq = ["Chill"];
+  if(!uniq.length) uniq = ["Wip"];
   state.taskBacklogSel = uniq;
   blogCurrent = uniq[0];
   save();
@@ -3421,7 +3431,7 @@ function blogScrollTop(){
   document.scrollingElement && (document.scrollingElement.scrollTop = 0);
 }
 function openBlogView(name){
-  blogCurrent = name || "Chill";
+  blogCurrent = name || "Wip";
   state.taskBacklogSel = [blogCurrent];
   save();
   document.getElementById("checkDefault").classList.add("hide");
@@ -3434,10 +3444,9 @@ function closeBlogView(){
   document.getElementById("checkDefault").classList.remove("hide");
   renderCheckDefault();
 }
-// dropdown na hlavní stránce: volba jiného backlogu než Chill = skok do backlog view
+// dropdown na hlavní stránce: volba backlogu = skok do backlog view
 document.getElementById("wipSelect").onchange = function(){
   var name = this.value;
-  if(name==="Chill"){ this.selectedIndex = 0; state.taskBacklogSel = ["Chill"]; save(); return; } // Chill = jsi doma, nikam neskákej
   openBlogView(name);
 };
 document.getElementById("blogBack").onclick = closeBlogView;
@@ -3522,7 +3531,7 @@ function fillBacklogPicker(selected){
   sel.innerHTML = "";
   state.backlogs.forEach(function(name){
     // do Done se ručně nezakládá (nabídne se jen úkolu, který už v Done je, ať ho
-    // editace nevyhodí do Chill), Mix je jen agregátor
+    // editace nevyhodí do Wip), Mix je jen agregátor
     if((name==="Done" && selected!=="Done") || name==="Mix") return;
     var o = document.createElement("option");
     o.value = name; o.textContent = name;
@@ -3653,7 +3662,7 @@ document.getElementById("utSave").onclick = function(){
     // pokud pořád null (např. weekly bez zvoleného dne), necháme jako backlog
   }
 
-  var backlog = document.getElementById("utBacklog").value || "Chill";
+  var backlog = document.getElementById("utBacklog").value || "Wip";
 
   // přesun do projektu (Progress): název se vepíše jako nový krok projektu
   // a úkol zmizí z utasků (u nového zadání se úkol vůbec nezaloží)
@@ -3723,9 +3732,9 @@ function fselSync(selectId){
   btn.textContent = opt ? opt.text : "";
 }
 
-/* mazání backlogů: Chill/Done/Wip (Tasky) a Free (Free) jsou garantované, nejdou smazat.
+/* mazání backlogů: Done/Wip/Mix jsou garantované, nejdou smazat.
    Smazání backlogu smaže i položky, které v něm aktuálně jsou (nedatované úkoly / návyky).
-   Datované úkoly, co v něm mají jen domovský backlog, se přesunou do Chill, ať nezmizí z kalendáře. */
+   Datované úkoly, co v něm mají jen domovský backlog, se přesunou do Wip, ať nezmizí z kalendáře. */
 /* přejmenování backlogu: přepíše název v seznamu i na všech úkolech, výběry drží */
 function renameTaskBacklog(oldName, newName){
   var i = state.backlogs.indexOf(oldName);
@@ -3750,28 +3759,28 @@ function renameTaskBacklog(oldName, newName){
 }
 
 function deleteTaskBacklog(name){
-  if(name==="Chill" || name==="Done" || name==="Wip" || name==="Mix") return;
+  if(name==="Done" || name==="Wip" || name==="Mix") return;
   state.backlogs = state.backlogs.filter(function(n){ return n!==name; });
   if(state.backlogOrder) delete state.backlogOrder[name];
   state.utasks = state.utasks.filter(function(t){ return !(t.backlog===name && t.date===null); });
-  state.utasks.forEach(function(t){ if(t.backlog===name) t.backlog="Chill"; });
+  state.utasks.forEach(function(t){ if(t.backlog===name) t.backlog="Wip"; });
   if(Array.isArray(state.taskBacklogSel)){
     state.taskBacklogSel = state.taskBacklogSel.filter(function(n){ return n!==name; });
-    if(!state.taskBacklogSel.length) state.taskBacklogSel = ["Chill"];
+    if(!state.taskBacklogSel.length) state.taskBacklogSel = ["Wip"];
   }
   save();
   var wasCurrent = (blogCurrent===name);
-  if(wasCurrent) blogCurrent = "Chill";
+  if(wasCurrent) blogCurrent = "Wip";
   if(wasCurrent && document.getElementById("blogView").classList.contains("open")) closeBlogView();
   else renderCheck();
   if(document.getElementById("utScrim").classList.contains("open")){
     var cur = document.getElementById("utBacklog").value;
-    fillBacklogPicker(cur===name ? "Chill" : cur);
+    fillBacklogPicker(cur===name ? "Wip" : cur);
   }
   toast("Backlog „"+name+"“ smazán.");
 }
 var BACKLOG_SCOPES = {
-  tasks: { protectedNames:["Chill","Done","Wip","Mix"], del:deleteTaskBacklog, ren:renameTaskBacklog }
+  tasks: { protectedNames:["Done","Wip","Mix"], del:deleteTaskBacklog, ren:renameTaskBacklog }
 };
 
 function fselOpen(selectId, title){
@@ -3781,9 +3790,9 @@ function fselOpen(selectId, title){
   var cfg = BACKLOG_SCOPES[triggerBtn ? triggerBtn.dataset.scope : ""];
   var multi = !!(triggerBtn && triggerBtn.dataset.multi==="1");
   var items = Array.prototype.map.call(sel.options, function(o){ return {value:o.value, text:o.textContent}; });
-  // řazení: prázdná hodnota („žádný") první, systémové backlogy (Done/Wip/Chill/Mix)
+  // řazení: prázdná hodnota („žádný") první, systémové backlogy (Done/Wip/Mix)
   // nahoře v tomhle pořadí, zbytek abecedně
-  var SYS_BL = ["Done","Wip","Chill","Mix"];
+  var SYS_BL = ["Done","Wip","Mix"];
   items.sort(function(a,b){
     var ea = (a.value==="")?0:1, eb = (b.value==="")?0:1;
     if(ea!==eb) return ea-eb;
@@ -3916,8 +3925,8 @@ document.getElementById("blEditYes").onclick = function(){
   else { save(); renderCheck(); toast("Backlog uložen."); }
 };
 
-/* rychlé volby backlogů vedle mini dropdownu: MIX/CHILL = systémové backlogy napevno
-   první dva (Wip a Done se sem nedávají, jsou jen v dropdownu),
+/* rychlé volby backlogů vedle mini dropdownu: MIX = systémový backlog napevno
+   první (Wip a Done se sem nedávají, jsou jen v dropdownu),
    dál VŠECHNY prefixy backlogů, jejichž název začíná dvěma velkými písmeny
    (řádek se scrolluje vodorovně). Řazení skupin podle nastaveného pořadí
    (nejnižší pořadí v rámci prefixu), bez pořadí na konec, pak abecedně.
@@ -3926,7 +3935,7 @@ function isUpperLetter(ch){ return !!ch && ch!==ch.toLowerCase() && ch===ch.toUp
 function renderBlogQuick(){
   var bar = document.getElementById("blogQuickRow");
   bar.innerHTML = "";
-  var SYS_BL = ["Chill","Done","Wip","Mix"];
+  var SYS_BL = ["Done","Wip","Mix"];
   var BO = state.backlogOrder || {};
   var rank = {};  // prefix -> nejnižší pořadí
   state.backlogs.forEach(function(n){
@@ -3940,7 +3949,7 @@ function renderBlogQuick(){
     if(rank[a]!==rank[b]) return rank[a] < rank[b] ? -1 : 1;
     return a.localeCompare(b,"cs");
   });
-  var defs = [{label:"MIX", open:"Mix"}, {label:"CHILL", open:"Chill"}];
+  var defs = [{label:"MIX", open:"Mix"}];
   prefixes.forEach(function(p){ defs.push({label:p, prefix:p}); });
   defs.forEach(function(d){
     var b = document.createElement("button");
@@ -4101,17 +4110,18 @@ function updateUI(){
     (curSection===4 && curView===1) ? "Spánek" :
     (curSection===4 && curView===3) ? "Běh" :
     (curSection===4 && curView===4) ? "Otužování" :
+    (curSection===3 && curView===0) ? "Chill" :
     (curSection===5 && curView===1) ? "Otázky" :
     (curSection===0 && curView===1) ? "Vzdělávání" : SEC_TITLES[curSection];
-  // Tasks a Free mají jedinou plochu → tečky nemají smysl (visibility, ať layout neposkočí)
-  document.getElementById("pager").style.visibility = (curSection===1 || curSection===3) ? "hidden" : "";
+  // Tasks mají jedinou plochu → tečky nemají smysl (visibility, ať layout neposkočí)
+  document.getElementById("pager").style.visibility = (curSection===1) ? "hidden" : "";
   // třetí až pátá tečka pageru existují jen pro Move
   [2,3,4].forEach(function(v){
     var d = document.querySelector('#pager .dot[data-view="'+v+'"]');
     if(d) d.style.display = (curSection===4) ? "" : "none";
   });
-  // Move: bez FABu (všechny plochy se plní klikem na puntík).
-  document.getElementById("fab").style.display = (curSection===4) ? "none" : "";
+  // Move: bez FABu (všechny plochy se plní klikem na puntík). Chill taky, plní se „+“ ze seznamu.
+  document.getElementById("fab").style.display = (curSection===4 || (curSection===3 && curView===0)) ? "none" : "";
 }
 
 function attachSwipe(pageEl, trackEl){
@@ -5915,7 +5925,7 @@ document.getElementById("eduCsvAll").onclick = function(){ eduCsv(true); };
 /* ---------- init ---------- */
 function renderAll(){
   renderTasksPanel(); renderCheck(); renderFreeFilterBar(); renderTodayPanel(0); renderOverviewPanel(0);
-  renderFreeList();
+  renderChillList(); renderFreeList();
   renderMove(); renderCold(); renderVibe(); renderSleep(); renderRun(); refreshLit(); renderEdu();
 }
 var freeSearchEl = document.getElementById("freeSearch");
